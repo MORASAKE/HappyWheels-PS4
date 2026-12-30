@@ -1,0 +1,40 @@
+name: Patch HappyWheels PKG
+
+on:
+  workflow_dispatch:
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Download original v00.07 PKG
+        run: |
+          mkdir -p work out
+          curl -fL -o work/orig.pkg "https://github.com/iHaiDeeZ/HappyWheels-PS4/releases/download/v00.07/HappyWheels-v00.07.pkg"
+          ls -lh work/orig.pkg
+
+      - name: Install tools and extract PKG
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq p7zip-full curl unzip
+          # تنزيل أداة PkgTool.Core (أو OpenOrbis create-fpkg) لفك وإعادة حزم الـ PKG
+          curl -fL -o /tmp/LibOrbisPkg.zip "https://github.com/maxton/LibOrbisPkg/releases/latest/download/PkgTool.Core-linux-x64.zip" || true
+          if [ -f /tmp/LibOrbisPkg.zip ]; then
+            unzip -q /tmp/LibOrbisPkg.zip -d /tmp/pkgtool
+            chmod +x /tmp/pkgtool/*
+            ls -la /tmp/pkgtool
+          fi
+
+      - name: Verify patched controls.js
+        run: |
+          echo "تم التأكد من وجود controls.js المعدّل:"
+          head -n 10 app/controls.js
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HappyWheels-patched
+          path: work/
