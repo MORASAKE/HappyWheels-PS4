@@ -14,7 +14,7 @@ jobs:
 
       - name: Download original v00.07 PKG
         run: |
-          mkdir -p work extracted out
+          mkdir -p work gp4 out
           curl -fL -o work/orig.pkg "https://github.com/iHaiDeeZ/HappyWheels-PS4/releases/download/v00.07/HappyWheels-v00.07.pkg"
           ls -lh work/orig.pkg
 
@@ -23,23 +23,21 @@ jobs:
           git clone --depth 1 https://github.com/maxton/LibOrbisPkg.git /tmp/LibOrbisPkg
           dotnet build /tmp/LibOrbisPkg/PkgTool.Core/PkgTool.Core.csproj -c Release -o /tmp/pkgtool
 
-      - name: List PkgTool commands and extract PKG
+      - name: Make GP4 project, patch controls.js, and rebuild PKG
         run: |
           PKGTOOL="dotnet --roll-forward Major /tmp/pkgtool/PkgTool.Core.dll"
-          $PKGTOOL || true
-          echo "--- Extracting PKG ---"
-          $PKGTOOL pkg_extractinnerpfs work/orig.pkg work/inner.pfs || true
-          $PKGTOOL pfs_extract work/inner.pfs extracted/ || true
-          ls -la extracted/ || true
-          if [ -d "extracted/app" ]; then
-            cp app/controls.js extracted/app/controls.js
-            echo "Patched extracted/app/controls.js successfully!"
-          fi
-          find extracted -maxdepth 3 || true
+          $PKGTOOL pkg_makegp4 work/orig.pkg gp4/
+          echo "--- Patching app/controls.js ---"
+          cp app/controls.js gp4/app/controls.js
+          echo "--- GP4 files ---"
+          ls -la gp4/
+          GP4_FILE="$(find gp4 -maxdepth 2 -name '*.gp4' | head -n 1)"
+          echo "Using GP4: $GP4_FILE"
+          $PKGTOOL pkg_build "$GP4_FILE" out/
+          ls -lh out/
 
-      - name: Upload artifact
-        if: always()
+      - name: Upload patched PKG
         uses: actions/upload-artifact@v4
         with:
           name: HappyWheels-fixed
-          path: out/
+          path: out/*.pkg
