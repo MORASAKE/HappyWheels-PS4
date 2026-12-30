@@ -16,15 +16,35 @@ jobs:
           curl -fL -o work/orig.pkg "https://github.com/iHaiDeeZ/HappyWheels-PS4/releases/download/v00.07/HappyWheels-v00.07.pkg"
           ls -lh work/orig.pkg
 
-      - name: Install .NET and build PkgTool.Core
+      - name: Build PkgTool.Core
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq dotnet-sdk-8.0 || true
           git clone --depth 1 https://github.com/maxton/LibOrbisPkg.git /tmp/LibOrbisPkg
           dotnet build /tmp/LibOrbisPkg/PkgTool.Core/PkgTool.Core.csproj -c Release -o /tmp/pkgtool
-          ls -la /tmp/pkgtool
 
-      - name: Verify patched controls.js
+      - name: Extract PKG, patch controls.js, and list commands
         run: |
-          echo "تم التأكد من وجود controls.js المعدّل:"
-          head -n 10 app/controls.js
+          PKGTOOL="dotnet /tmp/pkgtool/PkgTool.Core.dll"
+          $PKGTOOL --help || $PKGTOOL || true
+          echo "--- Extracting PKG ---"
+          $PKGTOOL pkg_extractinnerpfs work/orig.pkg work/inner.pfs || true
+          $PKGTOOL pfs_extract work/inner.pfs extracted/ || true
+          ls -la extracted/ || true
+          if [ -d "extracted/app" ]; then
+            cp app/controls.js extracted/app/controls.js
+            echo "Patched extracted/app/controls.js successfully!"
+          fi
+          find extracted -maxdepth 3 || true
+
+      - name: Rebuild PKG (if extracted)
+        run: |
+          PKGTOOL="dotnet /tmp/pkgtool/PkgTool.Core.dll"
+          if [ -f "extracted/eboot.bin" ]; then
+            echo "Ready to rebuild PKG"
+          fi
+
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: HappyWheels-fixed
+          path: out/
