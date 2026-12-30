@@ -6,6 +6,8 @@ on:
 jobs:
   patch:
     runs-on: ubuntu-latest
+    env:
+      DOTNET_ROLL_FORWARD: Major
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
@@ -21,10 +23,10 @@ jobs:
           git clone --depth 1 https://github.com/maxton/LibOrbisPkg.git /tmp/LibOrbisPkg
           dotnet build /tmp/LibOrbisPkg/PkgTool.Core/PkgTool.Core.csproj -c Release -o /tmp/pkgtool
 
-      - name: Extract PKG, patch controls.js, and list commands
+      - name: List PkgTool commands and extract PKG
         run: |
-          PKGTOOL="dotnet /tmp/pkgtool/PkgTool.Core.dll"
-          $PKGTOOL --help || $PKGTOOL || true
+          PKGTOOL="dotnet --roll-forward Major /tmp/pkgtool/PkgTool.Core.dll"
+          $PKGTOOL || true
           echo "--- Extracting PKG ---"
           $PKGTOOL pkg_extractinnerpfs work/orig.pkg work/inner.pfs || true
           $PKGTOOL pfs_extract work/inner.pfs extracted/ || true
@@ -34,13 +36,6 @@ jobs:
             echo "Patched extracted/app/controls.js successfully!"
           fi
           find extracted -maxdepth 3 || true
-
-      - name: Rebuild PKG (if extracted)
-        run: |
-          PKGTOOL="dotnet /tmp/pkgtool/PkgTool.Core.dll"
-          if [ -f "extracted/eboot.bin" ]; then
-            echo "Ready to rebuild PKG"
-          fi
 
       - name: Upload artifact
         if: always()
